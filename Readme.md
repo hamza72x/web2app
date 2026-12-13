@@ -7,27 +7,40 @@ Convert any web page into a desktop app (but, lightweight ~3MB)
 
 ### Pre-requisites
 
+Follow the official [Tauri v2 prerequisites](https://v2.tauri.app/start/prerequisites/) for your OS.
+
 #### macOS
 
 ```bash
-# cargo
+# Rust toolchain
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
 #### Linux
 
-You should first install the Rust toolchain
+First install the Rust toolchain:
 ```sh
 curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 ```
 
-Then you need to install some dependencies, which depends on your Linux distribution.
+Then install the Tauri v2 system dependencies for your Linux distribution:
 
 <details>
-<summary>Ubuntu (and derivates such as KDE Neon, PopOS etc.)</summary>
+<summary>Ubuntu / Debian (and derivatives such as Pop!_OS, KDE Neon, etc.)</summary>
 
 ```sh
-sudo apt install libwebkit2gtk-4.0-dev -y
+sudo apt update
+sudo apt install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
+```
+
+</details>
+
+<details>
+<summary>Fedora</summary>
+
+```sh
+sudo dnf check-update
+sudo dnf install -y webkit2gtk4.1-devel openssl-devel curl wget file libappindicator-gtk3-devel librsvg2-devel libxdo-devel
 ```
 
 </details>
@@ -36,35 +49,28 @@ sudo apt install libwebkit2gtk-4.0-dev -y
 <summary>OpenSUSE</summary>
 
 ```sh
-sudo zypper in -y webkit2gtk3-soup2-devel
+sudo zypper in -y webkit2gtk3-devel libopenssl-devel curl wget file libappindicator3-1 librsvg-devel
 ```
 
 </details>
 
-
 <details>
 <summary>Other</summary>
 
-You need to look for another package that provides the development libraries for webkit with GTK4.
-There might also be other missing packages.
+See the [Tauri v2 Linux prerequisites](https://v2.tauri.app/start/prerequisites/#linux) for your distribution (requires `webkit2gtk-4.1` development libraries).
 
 </details>
 
-
 #### Windows
 
-Windows Setup (x64)
-
--   Setup Tauri Pre-Requisities for windows: [https://tauri.app/v1/guides/getting-started/prerequisites#setting-up-windows](https://tauri.app/v1/guides/getting-started/prerequisites#setting-up-windows)
+-   Setup Tauri v2 prerequisites for Windows: [https://v2.tauri.app/start/prerequisites/#windows](https://v2.tauri.app/start/prerequisites/#windows)
 
 ### Install
 
-```bash
-# downgrade to old rust version
-# a PR to upgrade the rust and tauri version will be welcomed
-rustup default 1.71
+Requires Rust 1.92+ and Tauri CLI v2:
 
-cargo install tauri-cli --version '1.6.6'
+```bash
+cargo install tauri-cli --version "^2" --locked
 
 cargo install web2app
 ```
@@ -112,5 +118,5 @@ web2app interactive
 
 ### Libraries
 
--   [Tauri](https://github.com/tauri-apps/tauri)
+-   [Tauri v2](https://github.com/tauri-apps/tauri)
 -   [home](https://github.com/brson/home)

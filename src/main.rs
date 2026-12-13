@@ -4,12 +4,12 @@ use std::thread::sleep;
 use std::time::Duration;
 
 mod cli;
+mod consts;
 mod generated;
 mod input;
 mod model;
 mod template_builder;
 mod util;
-mod consts;
 
 use model::Args;
 
@@ -41,14 +41,19 @@ fn build(args: &Args) -> io::Result<()> {
     // build directories
     print_and_wait("\n🎉 Building directories...");
 
+    let build_dir = args.build_dir();
+
     // $HOME/web2app_apps/app_name
-    fs::create_dir_all(&args.build_dir())?;
+    fs::create_dir_all(&build_dir)?;
 
     // $HOME/web2app_apps/app_name/src
-    util::re_create_dir(format!("{}/src", &args.build_dir()).as_str())?;
+    util::re_create_dir(format!("{build_dir}/src").as_str())?;
 
     // $HOME/web2app_apps/app_name/icons
-    util::re_create_dir(format!("{}/icons", &args.build_dir()).as_str())?;
+    util::re_create_dir(format!("{build_dir}/icons").as_str())?;
+
+    // $HOME/web2app_apps/app_name/capabilities
+    util::re_create_dir(format!("{build_dir}/capabilities").as_str())?;
 
     // create files
     print_and_wait("\n🎉 Creating files...");
@@ -67,12 +72,13 @@ fn build(args: &Args) -> io::Result<()> {
     print_and_wait("\n🎉 Building icons...");
 
     if let Some(icon) = args.icon.as_ref() {
-        // copy icon to web2apps/app_name/icons/app-icon.png
-        util::copy_file(&icon, args.app_icon_path()).unwrap();
+        // copy icon to web2app_apps/app_name/icons/app-icon.png
+        util::copy_file(icon, args.app_icon_path())?;
 
         // run `cargo tauri icon`
-        util::run_os_command_standard(
-            format!("cargo tauri icon {}", args.app_icon_path()).as_str(),
+        util::run_os_command(
+            "cargo",
+            &["tauri", "icon", "icons/app-icon.png"],
             Some(&args.build_dir()),
         )
         .expect("failed to run cargo tauri icon");
@@ -81,12 +87,13 @@ fn build(args: &Args) -> io::Result<()> {
     // run cargo tauri build
     print_and_wait("\n🎉 Running cargo tauri build...");
 
-    let mut tauri_build = "cargo tauri build";
-    if !args.is_release_build {
-        tauri_build = "cargo tauri build --debug";
-    }
+    let tauri_build_args: &[&str] = if args.is_release_build {
+        &["tauri", "build"]
+    } else {
+        &["tauri", "build", "--debug"]
+    };
 
-    util::run_os_command_standard(tauri_build, Some(&args.build_dir())).unwrap();
+    util::run_os_command("cargo", tauri_build_args, Some(&args.build_dir()))?;
 
     Ok(())
 }

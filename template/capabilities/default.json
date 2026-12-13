@@ -1,0 +1,15 @@
+{
+  "$schema": "https://schema.tauri.app/config/2/capability",
+  "identifier": "default",
+  "description": "Default capability for web2app windows",
+  "windows": ["*"],
+  "remote": {
+    "urls": ["https://*", "https://*:*", "http://*", "http://*:*"]
+  },
+  "permissions": [
+    "core:default",
+    "notification:default",
+    "allow-open-browser",
+    "allow-open-new-window"
+  ]
+}

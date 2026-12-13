@@ -9,7 +9,7 @@ pub fn string(title: &str, default_val: &str) -> String {
 
     io::stdin()
         .read_line(&mut input)
-        .expect(&("Error getting".to_owned() + title));
+        .unwrap_or_else(|_| panic!("Error getting {}", title));
 
     let input = input.trim().to_string();
 
@@ -28,7 +28,7 @@ pub fn string_must(title: &str) -> String {
 
     io::stdin()
         .read_line(&mut input)
-        .expect(&("Error getting".to_owned() + title));
+        .unwrap_or_else(|_| panic!("Error getting {}", title));
 
     let text = input.trim().to_string();
 
@@ -47,7 +47,7 @@ pub fn bool(title: &str, default_val: bool) -> bool {
 
     io::stdin()
         .read_line(&mut input)
-        .expect(&("Error getting".to_owned() + title));
+        .unwrap_or_else(|_| panic!("Error getting {}", title));
 
     let input = input.trim().to_string();
 
@@ -66,7 +66,7 @@ pub fn optional_string(title: &str, example: &str) -> Option<String> {
 
     io::stdin()
         .read_line(&mut input)
-        .expect(&("Error getting".to_owned() + title));
+        .unwrap_or_else(|_| panic!("Error getting {}", title));
 
     if input.trim().is_empty() {
         None

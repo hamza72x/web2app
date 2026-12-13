@@ -1,9 +1,9 @@
+use base64::Engine;
 use clap::{Parser, Subcommand};
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::Write;
 use std::path::Path;
-use std::path::PathBuf;
 
 #[derive(Parser)]
 #[command(author, version, about, long_about = None)]
@@ -65,6 +65,30 @@ impl Args {
         }
     }
 
+    pub fn package_name(&self) -> String {
+        let sanitized: String = self
+            .name
+            .to_lowercase()
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+
+        let trimmed = sanitized.trim_matches(['_', '-']);
+        if trimmed.is_empty() {
+            "web2app_app".to_string()
+        } else if trimmed.starts_with(|c: char| c.is_ascii_digit()) {
+            format!("app_{trimmed}")
+        } else {
+            trimmed.to_string()
+        }
+    }
+
     // build_dir is the path to the build directory
     // e.g: "$HOME/web2app_apps/app_name"
     pub fn build_dir(&self) -> String {
@@ -72,7 +96,7 @@ impl Args {
 
         let path = Path::new(&home_dir);
         let path = path.join("web2app_apps");
-        let path = path.join(self.name.to_lowercase());
+        let path = path.join(self.package_name());
 
         path.as_path().display().to_string()
     }
@@ -93,24 +117,14 @@ impl Args {
         let build_dir = self.build_dir();
         let path = Path::new(&build_dir);
 
-        let mut build_type = "debug";
-        if self.is_release_build {
-            build_type = "release";
-        }
+        let build_type = if self.is_release_build {
+            "release"
+        } else {
+            "debug"
+        };
 
         let path = path.join("target").join(build_type).join("bundle");
         path.to_str().unwrap().to_string()
-    }
-
-    // dest_tmpl_file is the file in the build directory
-    // e.g: for the file "src/main.rs" the path would be "$HOME/web2app_apps/app_name/src/main.rs"
-    // e.g: for the file "Cargo.toml" the path would be "$HOME/web2app_apps/app_name/Cargo.toml"
-    pub fn dest_tmpl_file(&self, path: &str) -> File {
-        File::create(self.dest_tmpl_path_buf(path)).unwrap()
-    }
-
-    pub fn dest_tmpl_path_buf(&self, path: &str) -> PathBuf {
-        PathBuf::from(format!("{}/{}", self.build_dir(), path))
     }
 
     pub fn print(&self) {
@@ -128,7 +142,7 @@ impl Args {
             "User Agent: {}",
             self.user_agent.as_ref().unwrap_or(&String::from("Default"))
         );
-        println!("");
+        println!();
         println!("🚀 build_dir: {}", self.build_dir());
     }
 }
@@ -142,7 +156,9 @@ pub struct FileBuildData<'a> {
 
 impl FileBuildData<'_> {
     pub fn decode_and_write(&mut self) {
-        let data = base64::decode(&self.data_b64).unwrap();
+        let data = base64::engine::general_purpose::STANDARD
+            .decode(self.data_b64)
+            .unwrap();
         let mut data = String::from_utf8(data).unwrap();
         if let Some(search_replace_texts) = &self.search_replace_texts {
             for (key, value) in search_replace_texts {
@@ -153,25 +169,71 @@ impl FileBuildData<'_> {
     }
 }
 
-fn get_identifier_from_url(url: &String) -> String {
-    // remove http(s)://
-    let url = url.replace("https://", "");
-    let url = url.replace("http://", "");
+fn get_identifier_from_url(url: &str) -> String {
+    let trimmed = url.trim();
+    let stripped = trimmed
+        .strip_prefix("https://")
+        .or_else(|| trimmed.strip_prefix("http://"))
+        .unwrap_or(trimmed);
 
-    // replace all non alphanumeric characters with a dot
-    let identifier = url
-        .chars()
-        .map(|c| {
-            if c.is_ascii_alphanumeric() || c == '.' {
-                c
-            } else {
-                '.'
-            }
-        })
-        .collect::<String>();
+    let host = stripped.split(['/', '?', '#', ':']).next().unwrap_or("app");
 
-    let identifier = identifier + ".web2app";
+    let mut identifier = String::new();
+    let mut prev_dot = false;
+    for c in host.chars() {
+        if c.is_ascii_alphanumeric() || c == '-' {
+            identifier.push(c.to_ascii_lowercase());
+            prev_dot = false;
+        } else if !prev_dot && !identifier.is_empty() {
+            identifier.push('.');
+            prev_dot = true;
+        }
+    }
 
-    // replace double dots with a single dot
-    return identifier.replace("..", ".");
+    let identifier = identifier.trim_matches('.');
+    if identifier.is_empty() {
+        "com.example.web2app".to_string()
+    } else {
+        format!("{identifier}.web2app")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn identifier_from_urls() {
+        assert_eq!(
+            get_identifier_from_url("https://www.notion.so/"),
+            "www.notion.so.web2app"
+        );
+        assert_eq!(
+            get_identifier_from_url("https://trello.com/b/1234/board?foo=bar"),
+            "trello.com.web2app"
+        );
+        assert_eq!(
+            get_identifier_from_url("http://localhost:3000/dashboard"),
+            "localhost.web2app"
+        );
+    }
+
+    #[test]
+    fn package_name_sanitizes_spaces_and_digits() {
+        let mut args = Args {
+            name: "My Notion App!".to_string(),
+            url: "https://www.notion.so/".to_string(),
+            description: "desc".to_string(),
+            version: "0.1.0".to_string(),
+            author: "author".to_string(),
+            identifier: "com.example.testapp".to_string(),
+            icon: None,
+            is_release_build: true,
+            user_agent: None,
+        };
+        assert_eq!(args.package_name(), "my_notion_app");
+
+        args.name = "123App".to_string();
+        assert_eq!(args.package_name(), "app_123app");
+    }
 }

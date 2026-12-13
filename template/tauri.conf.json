@@ -1,61 +1,41 @@
 {
-    "build": {
-      "beforeDevCommand": "",
-      "beforeBuildCommand": "",
-      "devPath": "./src",
-      "distDir": "./src",
-      "withGlobalTauri": true
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "app_name",
+  "version": "0.1.0",
+  "identifier": "com.example.test",
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "category": "DeveloperTool",
+    "copyright": "",
+    "externalBin": [],
+    "icon": [],
+    "longDescription": "",
+    "resources": [],
+    "shortDescription": "",
+    "targets": "all",
+    "linux": {
+      "deb": {
+        "depends": []
+      }
     },
-    "package": {
-      "productName": "app_name",
-      "version": "0.1.0"
+    "macOS": {
+      "entitlements": null,
+      "exceptionDomain": "",
+      "frameworks": [],
+      "providerShortName": null,
+      "signingIdentity": null
     },
-    "tauri": {
-      "allowlist": {
-        "all": false,
-        "shell": {
-          "all": false,
-          "open": true
-        },
-        "notification": {
-            "all": true
-        }
-      },
-      "bundle": {
-        "active": true,
-        "category": "DeveloperTool",
-        "copyright": "",
-        "deb": {
-          "depends": []
-        },
-        "externalBin": [],
-        "icon": [],
-        "identifier": "com.example.test",
-        "longDescription": "",
-        "macOS": {
-          "entitlements": null,
-          "exceptionDomain": "",
-          "frameworks": [],
-          "providerShortName": null,
-          "signingIdentity": null
-        },
-        "resources": [],
-        "shortDescription": "",
-        "targets": "all",
-        "windows": {
-          "certificateThumbprint": null,
-          "digestAlgorithm": "sha256",
-          "timestampUrl": ""
-        }
-      },
-      "security": {
-        "csp": null
-      },
-      "updater": {
-        "active": false
-      },
-      "windows": [
-      ]
+    "windows": {
+      "certificateThumbprint": null,
+      "digestAlgorithm": "sha256",
+      "timestampUrl": ""
     }
   }
-  
+}

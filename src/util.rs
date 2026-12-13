@@ -3,9 +3,8 @@ use std::fs;
 use std::io;
 use std::path;
 use std::process;
-use std::vec::Vec;
 
-pub fn open_dir_in_explorer(dir: &String) {
+pub fn open_dir_in_explorer(dir: &str) {
     let cli_data: HashMap<&str, &str> = [
         ("windows", "explorer"),
         ("linux", "xdg-open"),
@@ -15,30 +14,31 @@ pub fn open_dir_in_explorer(dir: &String) {
     .cloned()
     .collect();
 
-    process::Command::new(cli_data[std::env::consts::OS])
-        .arg(dir)
-        .spawn()
-        .unwrap();
+    if let Some(cmd) = cli_data.get(std::env::consts::OS) {
+        if let Err(err) = process::Command::new(cmd).arg(dir).spawn() {
+            eprintln!("failed to open output directory {}: {}", dir, err);
+        }
+    }
 }
 
-pub fn run_os_command_standard(args: &str, command_dir: Option<&str>) -> io::Result<()> {
-    let args = args.split_whitespace().collect::<Vec<&str>>();
+pub fn run_os_command(program: &str, args: &[&str], command_dir: Option<&str>) -> io::Result<()> {
+    let mut command = process::Command::new(program);
 
-    if args.is_empty() {
-        return Err(io::Error::new(io::ErrorKind::Other, "No command provided"));
+    if let Some(dir) = command_dir {
+        command.current_dir(dir);
     }
 
-    let mut command = process::Command::new(&args[0]);
+    command.args(args);
 
-    if command_dir.is_some() {
-        command.current_dir(command_dir.unwrap());
+    let status = command.status()?;
+    if !status.success() {
+        return Err(io::Error::other(format!(
+            "command `{} {}` exited with status {}",
+            program,
+            args.join(" "),
+            status
+        )));
     }
-
-    for arg in args.iter().skip(1) {
-        command.arg(arg);
-    }
-
-    command.status()?;
 
     Ok(())
 }
@@ -48,13 +48,13 @@ pub fn re_create_dir(name: &str) -> io::Result<()> {
 
     // first delete the directory if it exists
     if dir.exists() {
-        fs::remove_dir_all(&dir)?;
+        fs::remove_dir_all(dir)?;
     }
 
     fs::create_dir_all(dir)
 }
 
-pub fn copy_file(source: &String, dest: String) -> io::Result<()> {
+pub fn copy_file(source: &str, dest: String) -> io::Result<()> {
     fs::copy(source, dest)?;
     Ok(())
 }

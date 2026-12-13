@@ -6,6 +6,6 @@ edition = "2021"
 license = "MIT"
 
 [dependencies]
-home = "0.5.4"
-base64 = "0.20.0"
-clap = { version = "4.1.1", features = ["derive"]}
+home = "0.5"
+base64 = "0.22"
+clap = { version = "4", features = ["derive"] }

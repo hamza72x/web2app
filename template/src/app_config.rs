@@ -1,47 +1,55 @@
 use super::app_data;
 use serde::{Deserialize, Serialize};
 
+fn default_zoom_factor() -> f64 {
+    1.0
+}
+
+fn default_true() -> bool {
+    true
+}
+
 // $HOME/.config/web2app_apps/app_name/config.json
 #[derive(Serialize, Deserialize, Debug)]
 pub struct AppConfig {
-    #[serde(default)]
+    #[serde(default = "default_zoom_factor")]
     pub zoom_factor: f64,
 
     #[serde(default)]
     pub dark_reader_enabled: bool,
 
-    #[serde(default)]
+    #[serde(default = "default_true")]
     pub is_notification_enabled: bool,
 }
 
 impl Default for AppConfig {
     fn default() -> Self {
-        return Self {
-            zoom_factor: 1.0,
+        Self {
+            zoom_factor: default_zoom_factor(),
             dark_reader_enabled: false,
-            is_notification_enabled: true,
-        };
+            is_notification_enabled: default_true(),
+        }
     }
 }
 
 impl AppConfig {
     fn config_dir() -> std::path::PathBuf {
-        return home::home_dir()
-            .unwrap()
+        home::home_dir()
+            .expect("failed to resolve home directory")
             .join(".config")
             .join(app_data::APPS_DIR)
-            .join(app_data::APP_NAME);
+            .join(app_data::APP_NAME)
     }
 
     fn config_path() -> std::path::PathBuf {
-        return Self::config_dir().join("config.json");
+        Self::config_dir().join("config.json")
     }
 
     fn create_config_dir() {
         let config_dir = Self::config_dir();
 
         if !config_dir.exists() {
-            std::fs::create_dir_all(config_dir).unwrap();
+            std::fs::create_dir_all(config_dir).expect("failed to create config directory");
         }
     }
 
@@ -53,23 +61,31 @@ impl AppConfig {
             return Self::default();
         }
 
-        let config_file = std::fs::File::open(config_path).unwrap();
+        let Ok(config_file) = std::fs::File::open(&config_path) else {
+            return Self::default();
+        };
 
-        return serde_json::from_reader(config_file).unwrap();
+        let mut config: Self = serde_json::from_reader(config_file).unwrap_or_default();
+        if !config.zoom_factor.is_finite() || config.zoom_factor <= 0.0 {
+            config.zoom_factor = default_zoom_factor();
+        }
+        config
     }
 
     pub fn save(&self) {
+        Self::create_config_dir();
         let config_path = Self::config_path();
 
-        let config_file = std::fs::File::create(config_path).unwrap();
-        serde_json::to_writer_pretty(config_file, self).unwrap();
+        if let Ok(config_file) = std::fs::File::create(config_path) {
+            let _ = serde_json::to_writer_pretty(config_file, self);
+        }
     }
 
     pub fn dark_reader_text(&self) -> &'static str {
         if self.dark_reader_enabled {
-            return "Disable DarkReader";
+            "Disable DarkReader"
         } else {
-            return "Enable DarkReader";
+            "Enable DarkReader"
         }
     }
 }

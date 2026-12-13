@@ -1,73 +1,59 @@
-use std::fs::File;
-use std::io;
-use tauri::Window;
+use tauri::{AppHandle, Url, WebviewWindow};
+use tauri_plugin_opener::OpenerExt;
 
-pub fn zoom_webview(window: &Window, factor: f64) {
-    window
-        .with_webview(move |webview| {
-            #[cfg(target_os = "linux")]
-            {
-                // see https://docs.rs/webkit2gtk/0.18.2/webkit2gtk/struct.WebView.html
-                // and https://docs.rs/webkit2gtk/0.18.2/webkit2gtk/trait.WebViewExt.html
-                use webkit2gtk::traits::WebViewExt;
-                webview.inner().set_zoom_level(factor);
-            }
-
-            #[cfg(windows)]
-            unsafe {
-                // see https://docs.rs/webview2-com/0.19.1/webview2_com/Microsoft/Web/WebView2/Win32/struct.ICoreWebView2Controller.html
-                webview.controller().SetZoomFactor(factor).unwrap();
-            }
-            #[cfg(target_os = "macos")]
-            unsafe {
-                let () = msg_send![webview.inner(), setPageZoom: factor];
-                // let () = msg_send![webview.controller(), removeAllUserScripts];
-                // let bg_color: cocoa::base::id = msg_send![class!(NSColor), colorWithDeviceRed:0.5 green:0.2 blue:0.4 alpha:1.];
-                // let () = msg_send![webview.ns_window(), setBackgroundColor: bg_color];
-            }
-        })
-        .expect("error while setting webview");
+pub fn zoom_webview(window: &WebviewWindow, factor: f64) {
+    if let Err(err) = window.set_zoom(factor) {
+        eprintln!("error while setting webview zoom: {}", err);
+    }
 }
 
-// alphanumeric filters a string to only contain alphanumeric characters
+// alphanumeric filters a string to only contain ASCII alphanumeric characters
 // and replaces all other characters with the given character
 pub fn alphanumeric(s: &str, replace: char) -> String {
     s.chars()
-        .map(|c| if c.is_alphanumeric() { c } else { replace })
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { replace })
         .collect()
 }
 
-pub fn download_file(url: &str, path: &str) {
-    let resp = reqwest::blocking::get(url).expect("request failed");
-    let body = resp.text().expect("body invalid");
-    let mut out = File::create(path).expect("failed to create file");
-    io::copy(&mut body.as_bytes(), &mut out).expect("failed to copy content");
+pub fn parse_http_url(raw: &str) -> Result<Url, String> {
+    let parsed = Url::parse(raw).map_err(|e| format!("invalid url: {e}"))?;
+    match parsed.scheme() {
+        "http" | "https" => Ok(parsed),
+        scheme => Err(format!("unsupported url scheme: {scheme}")),
+    }
 }
 
-pub fn open_browser(url: &str) {
-    #[cfg(target_os = "linux")]
-    {
-        let _ = std::process::Command::new("xdg-open")
-            .arg(url)
-            .spawn()
-            .expect("failed to open browser");
+pub fn open_browser(app: &AppHandle, url: &str) -> Result<(), String> {
+    let parsed = Url::parse(url).map_err(|e| format!("invalid url: {e}"))?;
+    match parsed.scheme() {
+        "http" | "https" | "mailto" | "tel" => {}
+        scheme => return Err(format!("unsupported url scheme: {scheme}")),
     }
 
-    #[cfg(target_os = "windows")]
-    {
-        let _ = std::process::Command::new("cmd")
-            .arg("/C")
-            .arg("start")
-            .arg(url)
-            .spawn()
-            .expect("failed to open browser");
+    app.opener()
+        .open_url(parsed.as_str(), None::<&str>)
+        .map_err(|e| format!("failed to open browser: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_http_url_allows_http_and_https_only() {
+        assert!(parse_http_url("https://www.notion.so/page").is_ok());
+        assert!(parse_http_url("http://localhost:3000/app").is_ok());
+        assert!(parse_http_url("file:///etc/passwd").is_err());
+        assert!(parse_http_url("javascript:alert(1)").is_err());
+        assert!(parse_http_url("not a url").is_err());
     }
 
-    #[cfg(target_os = "macos")]
-    {
-        let _ = std::process::Command::new("open")
-            .arg(url)
-            .spawn()
-            .expect("failed to open browser");
+    #[test]
+    fn alphanumeric_replaces_non_ascii_chars() {
+        assert_eq!(
+            alphanumeric("https://example.com/a-b?c=1", '_'),
+            "https___example_com_a_b_c_1"
+        );
+        assert_eq!(alphanumeric("héllo", '_'), "h_llo");
     }
 }

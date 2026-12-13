@@ -1,7 +1,6 @@
 use clap::Parser;
-use std::io::ErrorKind;
-use std::io::Result;
 use std::io::Error;
+use std::io::Result;
 
 use super::input;
 
@@ -13,15 +12,11 @@ pub fn get_args() -> Result<Args> {
     let cli = Cli::parse();
 
     match cli.command {
-        Some(Commands::Args(arg_data)) => {
-            return Ok(arg_data);
-        }
-        Some(Commands::Interactive) => {
-            return Ok(get_interactive_args());
-        }
+        Some(Commands::Args(arg_data)) => Ok(arg_data),
+        Some(Commands::Interactive) => Ok(get_interactive_args()),
         None => {
             println!("No command given. Use --help for more information.");
-            return Err(Error::new(ErrorKind::Other, "No command given."));
+            Err(Error::other("No command given."))
         }
     }
 }
